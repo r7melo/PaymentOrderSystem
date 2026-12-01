@@ -1,0 +1,98 @@
+services:
+  rabbitmq:
+    image: rabbitmq:3-management
+    container_name: pos-rabbitmq
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    environment:
+      RABBITMQ_DEFAULT_USER: guest
+      RABBITMQ_DEFAULT_PASS: guest
+    healthcheck:
+      test: ["CMD-SHELL", "rabbitmq-diagnostics -q ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - pos-network
+
+  dozzle:
+    image: amir20/dozzle:latest
+    container_name: pos-dozzle
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    ports:
+      - "8888:8080"
+    networks:
+      - pos-network
+
+  gateway:
+    build: ./gateway
+    container_name: pos-gateway
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    ports:
+      - "30000:8000"
+    environment:
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
+      JWT_SECRET: super-secret-jwt-key-payment-system
+    networks:
+      - pos-network
+
+  auth_db:
+    image: postgres:16-alpine
+    container_name: pos-auth-db
+    environment:
+      POSTGRES_USER: auth_user
+      POSTGRES_PASSWORD: auth_pass
+      POSTGRES_DB: auth_db
+    ports:
+      - "5433:5432"
+    volumes:
+      - auth_db_data:/var/lib/postgresql/data
+      - ./auth_db:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U auth_user -d auth_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - pos-network
+
+  auth_service:
+    build: ./auth_service
+    container_name: pos-auth-service
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      auth_db:
+        condition: service_healthy
+    environment:
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
+      DATABASE_URL: postgresql+asyncpg://auth_user:auth_pass@auth_db:5432/auth_db
+      JWT_SECRET: super-secret-jwt-key-payment-system
+    networks:
+      - pos-network
+
+  frontend:
+    build: ./frontend
+    container_name: pos-frontend
+    depends_on:
+      - gateway
+    ports:
+      - "3000:3000"
+    environment:
+      VITE_GATEWAY_URL: http://gateway:8000
+    volumes:
+      - ./frontend/src:/app/src
+    networks:
+      - pos-network
+
+volumes:
+  auth_db_data:
+
+networks:
+  pos-network:
+    name: pos-network
+    driver: bridge
