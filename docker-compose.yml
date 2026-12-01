@@ -14,7 +14,8 @@ services:
       timeout: 5s
       retries: 10
     networks:
-      - pos-network
+      - frontend-net
+      - backend-net
 
   dozzle:
     image: amir20/dozzle:latest
@@ -23,8 +24,20 @@ services:
       - /var/run/docker.sock:/var/run/docker.sock:ro
     ports:
       - "8888:8080"
+
+  frontend:
+    build: ./frontend
+    container_name: pos-frontend
+    depends_on:
+      - gateway
+    ports:
+      - "3000:3000"
+    environment:
+      VITE_GATEWAY_URL: http://gateway:8000
+    volumes:
+      - ./frontend/src:/app/src
     networks:
-      - pos-network
+      - frontend-net
 
   gateway:
     build: ./gateway
@@ -38,7 +51,8 @@ services:
       RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
       JWT_SECRET: super-secret-jwt-key-payment-system
     networks:
-      - pos-network
+      - frontend-net
+      - backend-net
 
   auth_db:
     image: postgres:16-alpine
@@ -58,7 +72,7 @@ services:
       timeout: 5s
       retries: 10
     networks:
-      - pos-network
+      - backend-net
 
   auth_service:
     build: ./auth_service
@@ -73,26 +87,48 @@ services:
       DATABASE_URL: postgresql+asyncpg://auth_user:auth_pass@auth_db:5432/auth_db
       JWT_SECRET: super-secret-jwt-key-payment-system
     networks:
-      - pos-network
+      - backend-net
 
-  frontend:
-    build: ./frontend
-    container_name: pos-frontend
-    depends_on:
-      - gateway
-    ports:
-      - "3000:3000"
+  relationship_db:
+    image: postgres:16-alpine
+    container_name: pos-relationship-db
     environment:
-      VITE_GATEWAY_URL: http://gateway:8000
+      POSTGRES_USER: relationship_user
+      POSTGRES_PASSWORD: relationship_pass
+      POSTGRES_DB: relationship_db
+    ports:
+      - "5434:5432"
     volumes:
-      - ./frontend/src:/app/src
+      - relationship_db_data:/var/lib/postgresql/data
+      - ./relationship_db:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U relationship_user -d relationship_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
     networks:
-      - pos-network
+      - backend-net
+
+  relationship_service:
+    build: ./relationship_service
+    container_name: pos-relationship-service
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      relationship_db:
+        condition: service_healthy
+    environment:
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
+      DATABASE_URL: postgresql+asyncpg://relationship_user:relationship_pass@relationship_db:5432/relationship_db
+    networks:
+      - backend-net
 
 volumes:
   auth_db_data:
+  relationship_db_data:
 
 networks:
-  pos-network:
-    name: pos-network
+  frontend-net:
+    driver: bridge
+  backend-net:
     driver: bridge
