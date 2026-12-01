@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useAuth } from '../contexts/AuthContext'
+import { ContactsSection } from './ContactsSection'
 
 type NavSection = 'overview' | 'transfers' | 'friends' | 'profile' | 'status'
 
@@ -245,15 +246,7 @@ export function DashboardPage() {
             </section>
           )}
 
-          {activeNav === 'friends' && (
-            <section className="empty-module">
-              <h3>Sua lista de contatos está vazia</h3>
-              <p>
-                Adicione amigos para enviar ordens de pagamento diretamente sem
-                precisar digitar dados bancários.
-              </p>
-            </section>
-          )}
+          {activeNav === 'friends' && <ContactsSection />}
 
           {/* Página isolada para diagnósticos de infraestrutura */}
           {activeNav === 'status' && (
@@ -277,6 +270,10 @@ export function DashboardPage() {
                 </div>
                 <div className="detail-row">
                   <span>Serviço de Autenticação (auth_service)</span>
+                  <span className="status-pill online">Operacional</span>
+                </div>
+                <div className="detail-row">
+                  <span>Serviço de Vínculos (relationship_service)</span>
                   <span className="status-pill online">Operacional</span>
                 </div>
                 <div className="detail-row">
