@@ -65,43 +65,18 @@ export function DashboardPage() {
     setLoadingData(true)
     setErrorMsg(null)
 
-    const [saldoResult, extratoResult] = await Promise.allSettled([
-      rpcCall<BalanceResult>('consultar-saldo', { email: user.email }),
-      rpcCall<TransferItem[] | { transfers: TransferItem[] }>(
-        'listar-transferencias',
-        {},
-      ),
-    ])
-
-    if (saldoResult.status === 'fulfilled') {
-      setBalance(Number(saldoResult.value?.balance ?? 0))
-    } else {
+    try {
+      const saldoResult = await rpcCall<BalanceResult>('consultar-saldo', {
+        email: user.email,
+      })
+      setBalance(Number(saldoResult?.balance ?? 0))
+    } catch (err) {
       setErrorMsg(
-        getErrorMessage(
-          saldoResult.reason,
-          'Não foi possível consultar o saldo.',
-        ),
+        getErrorMessage(err, 'Não foi possível consultar o saldo.'),
       )
+    } finally {
+      setLoadingData(false)
     }
-
-    if (extratoResult.status === 'fulfilled') {
-      const raw = extratoResult.value
-      const list = Array.isArray(raw)
-        ? raw
-        : Array.isArray(raw?.transfers)
-          ? raw.transfers
-          : []
-      setTransfers(list)
-    } else if (saldoResult.status === 'fulfilled') {
-      setErrorMsg(
-        getErrorMessage(
-          extratoResult.reason,
-          'Não foi possível carregar o extrato.',
-        ),
-      )
-    }
-
-    setLoadingData(false)
   }, [user?.email])
 
   useEffect(() => {
@@ -123,7 +98,7 @@ export function DashboardPage() {
     setToast(null)
 
     try {
-      await rpcCall('depositar', { email: user.email, amount })
+      await rpcCall('creditar-conta', { email: user.email, amount })
       setDepositAmount('')
       setToast(`Depósito de ${formatBRL(amount)} realizado com sucesso!`)
       await loadAccountData()
@@ -137,6 +112,7 @@ export function DashboardPage() {
 
   async function handleTransfer(e: FormEvent) {
     e.preventDefault()
+    if (!user?.email) return
 
     const to = recipientEmail.trim().toLowerCase()
     const amount = Number(transferAmount)
@@ -149,7 +125,7 @@ export function DashboardPage() {
       setErrorMsg('Informe um valor válido maior que zero.')
       return
     }
-    if (to === user?.email?.toLowerCase()) {
+    if (to === user.email.toLowerCase()) {
       setErrorMsg('Você não pode transferir para a sua própria conta.')
       return
     }
@@ -159,7 +135,11 @@ export function DashboardPage() {
     setToast(null)
 
     try {
-      await rpcCall('transferir', { to, amount })
+      await rpcCall('movimentar-saldo', {
+        sender: user.email,
+        recipient: to,
+        amount,
+      })
       setRecipientEmail('')
       setTransferAmount('')
       setToast(`Transferência de ${formatBRL(amount)} enviada para ${to}!`)
