@@ -33,6 +33,18 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+/* Remove setas laterais (spinners) de inputs numéricos */
+input[type='number']::-webkit-outer-spin-button,
+input[type='number']::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+input[type='number'] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
 /* Loading */
 .loading-screen {
   min-height: 100vh;
@@ -188,36 +200,47 @@ body {
   gap: 0.85rem;
 }
 
-.field {
+.field,
+.form-group {
   display: flex;
   flex-direction: column;
   gap: 0.45rem;
+  margin-bottom: 1rem;
 }
 
-.field label {
+.field:last-child,
+.form-group:last-child {
+  margin-bottom: 0;
+}
+
+.field label,
+.form-group label {
   font-size: 0.85rem;
   font-weight: 500;
   color: #cbd5e1;
 }
 
-.field input {
+.field input,
+.form-group input {
   width: 100%;
   padding: 0.75rem 0.9rem;
   border-radius: 10px;
   border: 1px solid var(--border-light);
-  background: var(--bg-surface);
+  background: var(--bg-app);
   color: var(--text-primary);
   font-size: 0.94rem;
   transition: border-color 0.15s, box-shadow 0.15s;
 }
 
-.field input:focus {
+.field input:focus,
+.form-group input:focus {
   outline: none;
   border-color: var(--accent);
   box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
 .btn-primary {
+  width: 100%;
   margin-top: 0.4rem;
   padding: 0.82rem 1.2rem;
   border-radius: 10px;
@@ -265,12 +288,25 @@ body {
 }
 
 .alert-error {
-  padding: 0.75rem 0.9rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
   border-radius: 10px;
   background: rgba(239, 68, 68, 0.12);
   border: 1px solid rgba(239, 68, 68, 0.4);
   color: #fca5a5;
   font-size: 0.85rem;
+}
+
+.alert-error button {
+  background: none;
+  border: none;
+  color: inherit;
+  font-size: 1.2rem;
+  cursor: pointer;
+  padding: 0 0.25rem;
 }
 
 /* ==================== DASHBOARD LAYOUT ==================== */
@@ -460,6 +496,7 @@ body {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 0.75rem;
   padding: 0.75rem 1rem;
   border-radius: 10px;
   background: rgba(16, 185, 129, 0.12);
@@ -474,6 +511,7 @@ body {
   color: inherit;
   font-size: 1.2rem;
   cursor: pointer;
+  padding: 0 0.25rem;
 }
 
 .kpi-grid {
