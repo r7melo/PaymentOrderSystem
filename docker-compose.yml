@@ -24,6 +24,9 @@ services:
       - /var/run/docker.sock:/var/run/docker.sock:ro
     ports:
       - "8888:8080"
+    networks:
+      - frontend-net
+      - backend-net
 
   frontend:
     build: ./frontend
@@ -89,6 +92,42 @@ services:
     networks:
       - backend-net
 
+  account_db:
+    image: postgres:16-alpine
+    container_name: pos-account-db
+    environment:
+      POSTGRES_USER: account_user
+      POSTGRES_PASSWORD: account_pass
+      POSTGRES_DB: account_db
+    ports:
+      - "5434:5432"
+    volumes:
+      - account_db_data:/var/lib/postgresql/data
+      - ./account_db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U account_user -d account_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - backend-net
+
+  account_service:
+    build:
+      context: ./account_service
+    container_name: pos-account-service
+    environment:
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
+      DATABASE_URL: postgresql+asyncpg://account_user:account_pass@account_db:5432/account_db
+    depends_on:
+      account_db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - backend-net
+
   transfer_db:
     image: postgres:16-alpine
     container_name: pos-transfer-db
@@ -126,6 +165,7 @@ services:
 volumes:
   auth_db_data:
   relationship_db_data:
+  account_db_data:
   transfer_db_data:
 
 networks:
