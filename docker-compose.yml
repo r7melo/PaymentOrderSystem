@@ -89,9 +89,44 @@ services:
     networks:
       - backend-net
 
+  transfer_db:
+    image: postgres:16-alpine
+    container_name: pos-transfer-db
+    environment:
+      POSTGRES_USER: transfer_user
+      POSTGRES_PASSWORD: transfer_pass
+      POSTGRES_DB: transfer_db
+    volumes:
+      - transfer_db_data:/var/lib/postgresql/data
+      - ./transfer_db:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U transfer_user -d transfer_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - backend-net
+
+  transfer_service:
+    build: ./transfer_service
+    container_name: pos-transfer-service
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      transfer_db:
+        condition: service_healthy
+    environment:
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
+      DATABASE_URL: postgresql+asyncpg://transfer_user:transfer_pass@transfer_db:5432/transfer_db
+      ACCOUNT_SERVICE_METHOD: movimentar-saldo
+      RPC_TIMEOUT: 5
+    networks:
+      - backend-net
+
 volumes:
   auth_db_data:
   relationship_db_data:
+  transfer_db_data:
 
 networks:
   frontend-net:
