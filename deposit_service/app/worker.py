@@ -5,6 +5,7 @@ import logging
 import aio_pika
 from aio_pika.abc import AbstractChannel, AbstractIncomingMessage
 
+from app.core.broker import broker
 from app.core.config import settings
 from app.core.database import AsyncSessionLocal
 from app.handlers.deposit_handlers import handle_depositar
@@ -64,17 +65,9 @@ def make_consumer(channel: AbstractChannel, method: str, handler):
 
 
 async def main() -> None:
-    connection = None
-    for attempt in range(1, 16):
-        try:
-            connection = await aio_pika.connect_robust(settings.RABBITMQ_URL)
-            break
-        except Exception as exc:
-            logger.warning("Aguardando RabbitMQ (%d/15): %s", attempt, exc)
-            await asyncio.sleep(3)
-
-    if connection is None:
-        raise RuntimeError("Não foi possível conectar ao RabbitMQ.")
+    await broker.connect()
+    connection = broker.connection
+    assert connection is not None
 
     channel = await connection.channel()
     await channel.set_qos(prefetch_count=10)
