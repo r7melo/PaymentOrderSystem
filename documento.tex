@@ -20,14 +20,14 @@
         \includegraphics[width=3cm]{logoufc.png}\\[0.5cm]
         
         \textbf{UNIVERSIDADE FEDERAL DO CEARÁ}\\
-        \textbf{CAMPUS DE CRATEÚS}\\[2.5cm]
+        \textbf{CAMPUS DE CRATEÚS}\\[2.2cm]
         
-        \textbf{ROMARIO MELO}\\
-        \textbf{JOSÉ MATEUS}\\
-        \textbf{ERIVELTON}\\
-        \textbf{FRANCISCO DIEGO}\\[3.5cm]
+        \textbf{ANTONIO ROMARIO CARLOS DE MELO - 582864}\\
+        \textbf{JOSE FAGNER FURTADO MATEUS - 582245}\\
+        \textbf{ERIVELTON DOS SANTOS SILVA - 580327}\\
+        \textbf{FRANCISCO DIEGO TARGINO SABINO - 538289}\\[3.2cm]
         
-        \textbf{\large TRABALHO DE SISTEMAS DISTRIBUÍDOS - \\ PAYMENT ORDERS SYSTEM}\\[4.5cm]
+        \textbf{\large TRABALHO DE SISTEMAS DISTRIBUÍDOS - \\ PAYMENT ORDERS SYSTEM}\\[4.2cm]
         
         \vfill
         
@@ -114,10 +114,10 @@ O \textbf{PaymentOrderSystem} adota uma arquitetura orientada a microsserviços 
 Com base no histórico de commits do repositório Git, as contribuições de cada membro da equipe foram:
 
 \begin{itemize}
-    \item \textbf{Romario Melo:} estrutura inicial do projeto, implementação do \texttt{gateway} (FastAPI, JWT e RPC dinâmico sobre RabbitMQ), \texttt{auth\_service} e \texttt{auth\_db}, \texttt{frontend} em React + TypeScript, ajustes de regras de negócio no painel, refatorações de escopo e documentação visual da arquitetura.
-    \item \textbf{José Mateus:} implementação do \texttt{account\_service} e \texttt{account\_db} (schema com \texttt{CHECK (balance >= 0)}, \textit{upsert} idempotente, bloqueio pessimista ordenado e filas de saldo/eventos), documentação em \texttt{ACCOUNT.md} e ajuste de conectividade entre \texttt{transfer\_db}/\texttt{transfer\_service} e a rede de backend.
-    \item \textbf{Erivelton:} implementação do \texttt{deposit\_service} e \texttt{deposit\_db} (estados \texttt{pending}, \texttt{completed} e \texttt{failed}, RPC interno para crédito, publicação de \texttt{deposit.completed} e chave \texttt{dep\_id}), integração de depósito no \texttt{DashboardPage.tsx} e documentação em \texttt{DEPOSIT.md}.
-    \item \textbf{Francisco Diego:} implementação do \texttt{transfer\_service} e \texttt{transfer\_db} (schema \texttt{transfers}, cliente RPC para \texttt{movimentar-saldo}, bloqueio de autotransferência, atualização de estados e listagem de extrato) e integração no \texttt{DashboardPage.tsx}.
+    \item \textbf{Antonio Romario Carlos de Melo (582864):} estrutura inicial do projeto, implementação do \texttt{gateway} (FastAPI, JWT e RPC dinâmico sobre RabbitMQ), \texttt{auth\_service} e \texttt{auth\_db}, \texttt{frontend} em React + TypeScript, ajustes de regras de negócio no painel, refatorações de escopo e documentação visual da arquitetura.
+    \item \textbf{Jose Fagner Furtado Mateus (582245):} implementação do \texttt{account\_service} e \texttt{account\_db} (schema com \texttt{CHECK (balance >= 0)}, \textit{upsert} idempotente, bloqueio pessimista ordenado e filas de saldo/eventos), documentação em \texttt{ACCOUNT.md} e ajuste de conectividade entre \texttt{transfer\_db}/\texttt{transfer\_service} e a rede de backend.
+    \item \textbf{Erivelton dos Santos Silva (580327):} implementação do \texttt{deposit\_service} e \texttt{deposit\_db} (estados \texttt{pending}, \texttt{completed} e \texttt{failed}, RPC interno para crédito, publicação de \texttt{deposit.completed} e chave \texttt{dep\_id}), integração de depósito no \texttt{DashboardPage.tsx} e documentação em \texttt{DEPOSIT.md}.
+    \item \textbf{Francisco Diego Targino Sabino (538289):} implementação do \texttt{transfer\_service} e \texttt{transfer\_db} (schema \texttt{transfers}, cliente RPC para \texttt{movimentar-saldo}, bloqueio de autotransferência, atualização de estados e listagem de extrato) e integração no \texttt{DashboardPage.tsx}.
 \end{itemize}
 
 \end{document}
