@@ -102,7 +102,7 @@ export function DashboardPage() {
     setToast(null)
 
     try {
-      await rpcCall('creditar-conta', { email: user.email, amount })
+      await rpcCall('depositar', { amount })
       setDepositAmount('')
       setToast(`Depósito de ${formatBRL(amount)} realizado com sucesso!`)
       await loadAccountData()

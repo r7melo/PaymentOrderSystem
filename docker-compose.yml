@@ -140,12 +140,7 @@ services:
       - ./transfer_db:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U transfer_user -d transfer_db"]
-      interval: 5s
-      timeout: 5s
-      retries: 10
-    networks:
-      - backend-net
-
+  
   transfer_service:
     build: ./transfer_service
     container_name: pos-transfer-service
@@ -159,6 +154,40 @@ services:
       DATABASE_URL: postgresql+asyncpg://transfer_user:transfer_pass@transfer_db:5432/transfer_db
       ACCOUNT_SERVICE_METHOD: movimentar-saldo
       RPC_TIMEOUT: 5
+  
+  deposit_service:
+    build:
+      context: ./deposit_service
+    container_name: pos-deposit-service
+    environment:
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
+      DATABASE_URL: postgresql+asyncpg://deposit_user:deposit_pass@deposit_db:5432/deposit_db
+    depends_on:
+      deposit_db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - backend-net
+      
+  deposit_db:
+    image: postgres:16-alpine
+    container_name: pos-deposit-db
+    environment:
+      POSTGRES_USER: deposit_user
+      POSTGRES_PASSWORD: deposit_pass
+      POSTGRES_DB: deposit_db
+    ports:
+      - "5435:5432"
+    volumes:
+      - deposit_db_data:/var/lib/postgresql/data
+      - ./deposit_db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U deposit_user -d deposit_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
     networks:
       - backend-net
 
@@ -166,6 +195,7 @@ volumes:
   auth_db_data:
   relationship_db_data:
   account_db_data:
+  deposit_db_data:
   transfer_db_data:
 
 networks:
