@@ -140,6 +140,8 @@ services:
       - ./transfer_db:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U transfer_user -d transfer_db"]
+    networks:
+      - backend-net
   
   transfer_service:
     build: ./transfer_service
@@ -154,6 +156,8 @@ services:
       DATABASE_URL: postgresql+asyncpg://transfer_user:transfer_pass@transfer_db:5432/transfer_db
       ACCOUNT_SERVICE_METHOD: movimentar-saldo
       RPC_TIMEOUT: 5
+    networks:
+      - backend-net
   
   deposit_service:
     build:
