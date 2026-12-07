@@ -1,0 +1,123 @@
+\documentclass[12pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[brazil]{fontenc}
+\usepackage[portuguese]{babel}
+\usepackage{graphicx}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{geometry}
+\usepackage{listings}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\geometry{a4paper, left=3cm, top=3cm, right=2cm, bottom=2cm}
+
+\begin{document}
+
+% --- CAPA ---
+\begin{titlepage}
+    \begin{center}
+        \vspace*{0.5cm}
+        \includegraphics[width=3cm]{logoufc.png}\\[0.5cm]
+        
+        \textbf{UNIVERSIDADE FEDERAL DO CEARÁ}\\
+        \textbf{CAMPUS DE CRATEÚS}\\[2.5cm]
+        
+        \textbf{ROMARIO MELO}\\
+        \textbf{JOSÉ MATEUS}\\
+        \textbf{ERIVELTON}\\
+        \textbf{FRANCISCO DIEGO}\\[3.5cm]
+        
+        \textbf{\large TRABALHO DE SISTEMAS DISTRIBUÍDOS - \\ PAYMENT ORDERS SYSTEM}\\[4.5cm]
+        
+        \vfill
+        
+        \textbf{CRATEÚS}\\
+        \textbf{2026}
+    \end{center}
+\end{titlepage}
+\newpage
+
+% --- SUMÁRIO ---
+\tableofcontents
+\newpage
+
+% --- CONTEÚDO ---
+\section{Introdução}
+
+Este documento apresenta a arquitetura, os padrões de comunicação e a divisão de responsabilidades do \textbf{PaymentOrderSystem}, um sistema distribuído de ordens de pagamento e conta digital estruturado em microsserviços independentes. A comunicação entre serviços utiliza \textbf{JSON-RPC 2.0} sobre \textbf{RabbitMQ}, com bancos de dados \textbf{PostgreSQL} isolados por serviço e interface web em \textbf{React + TypeScript}.
+
+\begin{itemize}
+    \item \textbf{Aplicação Web:} \url{https://paymentorder.hmob.space/}
+    \item \textbf{Repositório do Código-Fonte:} \url{https://github.com/r7melo/PaymentOrderSystem}
+\end{itemize}
+
+\section{Apresentação do Problema}
+
+Sistemas financeiros e de ordens de pagamento exigem confiabilidade em operações críticas --- cadastro e autenticação de usuários, consulta e atualização de saldos, depósitos e transferências entre contas --- atendendo aos seguintes requisitos:
+
+\begin{enumerate}
+    \item \textbf{Consistência e atomicidade nas movimentações financeiras:} evitar condições de corrida (\textit{race conditions}), débitos sem crédito correspondente, saldos negativos ou \textit{deadlocks} em transferências simultâneas entre contas.
+    \item \textbf{Desacoplamento entre interface e regras de negócio:} permitir que autenticação, gestão de contas, depósitos e transferências evoluam e escalem de forma independente, sem compartilhamento direto de bancos de dados.
+    \item \textbf{Rastreabilidade e tolerância a falhas:} registrar intenções de depósito e transferência antes da efetivação financeira (\texttt{pending}, \texttt{completed}, \texttt{failed}), reduzindo perda silenciosa de operações diante de \textit{timeouts} ou falhas parciais.
+    \item \textbf{Comunicação padronizada:} centralizar o acesso do cliente web aos serviços internos por meio de um ponto único de entrada com autenticação JWT.
+\end{enumerate}
+
+\section{Visão Geral da Solução}
+
+O \textbf{PaymentOrderSystem} adota uma arquitetura orientada a microsserviços onde toda comunicação externa passa por um API Gateway (\texttt{gateway}) desenvolvido em \textbf{FastAPI}, expondo o endpoint \texttt{POST /rpc} no padrão \textbf{JSON-RPC 2.0}.
+
+\subsection{Componentes Principais}
+
+\begin{itemize}
+    \item \textbf{API Gateway (\texttt{gateway}):} valida tokens JWT (\texttt{HS256}), injeta a identidade autenticada (\texttt{user\_id} e \texttt{user\_email}) nos cabeçalhos AMQP e roteia chamadas RPC para filas \texttt{cmd.<metodo>} no \textbf{RabbitMQ} (ou notificações quando \texttt{id} é omitido).
+    \item \textbf{Serviço de Autenticação (\texttt{auth\_service}):} gerencia cadastro (\texttt{registrar}), autenticação com emissão de JWT (\texttt{login}) e consulta de perfil (\texttt{me}), armazenando senhas com \texttt{bcrypt} no banco \texttt{auth\_db}.
+    \item \textbf{Serviço de Contas (\texttt{account\_service}):} mantém o saldo das contas (\texttt{consultar-saldo}, \texttt{creditar-conta}, \texttt{movimentar-saldo}) e consome o evento \texttt{user.registered}, aplicando criação idempotente (\textit{upsert}) e bloqueio pessimista ordenado no banco \texttt{account\_db}.
+    \item \textbf{Serviço de Depósitos (\texttt{deposit\_service}):} registra depósitos em estado \texttt{pending} no \texttt{deposit\_db}, invoca via RPC interno \texttt{cmd.creditar-conta} no \texttt{account\_service} e publica o evento \texttt{deposit.completed}.
+    \item \textbf{Serviço de Transferências (\texttt{transfer\_service}):} executa transferências (\texttt{transferir}) e consulta histórico (\texttt{listar-transferencias}) no \texttt{transfer\_db}, registrando a operação como \texttt{pending}, chamando \texttt{cmd.movimentar-saldo} e atualizando o estado final para \texttt{completed} ou \texttt{failed}.
+    \item \textbf{Frontend Web (\texttt{frontend}):} aplicação SPA em \textbf{React 19 + TypeScript + Vite} com telas de login, cadastro e painel financeiro (saldo, depósito, transferência por e-mail, extrato e perfil).
+\end{itemize}
+
+\section{Arquitetura e Decisões Técnicas}
+
+\subsection{Serviços, Responsabilidades e Persistência}
+
+\begin{table}[h!]
+\centering
+\caption{Visão consolidada dos serviços e bancos de dados do sistema.}
+\begin{tabular}{p{3.2cm}p{4.2cm}p{3.2cm}p{4.2cm}}
+\toprule
+\textbf{Componente} & \textbf{Tecnologias} & \textbf{Persistência} & \textbf{Papel / Filas} \\
+\midrule
+\texttt{frontend} & React 19, TypeScript, Vite & \texttt{localStorage} & Interface web via \texttt{/rpc} \\
+\texttt{gateway} & FastAPI, Uvicorn, \texttt{aio-pika}, PyJWT & Sem banco próprio & \texttt{POST /rpc}, \texttt{GET /health}, JWT e roteamento AMQP \\
+\texttt{rabbitmq} & RabbitMQ Broker AMQP & Filas em memória/disco & RPC síncrono (\texttt{reply\_to}, \texttt{correlation\_id}) e eventos \\
+\texttt{auth\_service} & Python, SQLAlchemy Async, \texttt{bcrypt} & \texttt{auth\_db} (PostgreSQL) & \texttt{cmd.registrar}, \texttt{cmd.login}, \texttt{cmd.me} \\
+\texttt{account\_service} & Python, SQLAlchemy Async & \texttt{account\_db} (PostgreSQL) & \texttt{cmd.consultar-saldo}, \texttt{cmd.creditar-conta}, \texttt{cmd.movimentar-saldo}, \texttt{user.registered} \\
+\texttt{deposit\_service} & Python, SQLAlchemy Async & \texttt{deposit\_db} (PostgreSQL) & \texttt{cmd.depositar}, publica \texttt{deposit.completed} \\
+\texttt{transfer\_service} & Python, SQLAlchemy Async, Pydantic & \texttt{transfer\_db} (PostgreSQL) & \texttt{cmd.transferir}, \texttt{cmd.listar-transferencias} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Padrões Arquiteturais Adotados}
+
+\begin{itemize}
+    \item \textbf{Banco por serviço (\textit{Database per Service}):} cada microsserviço possui seu próprio banco PostgreSQL com restrições de integridade no schema (como \texttt{CHECK (balance >= 0)} e \texttt{CHECK (amount > 0)}).
+    \item \textbf{Roteamento dinâmico JSON-RPC 2.0 sobre AMQP:} o \texttt{DynamicBrokerClient} verifica passivamente a existência da fila \texttt{cmd.<metodo>} (retornando \texttt{-32601} quando inexistente) e correlaciona respostas por \texttt{reply\_to} e \texttt{correlation\_id} com controle de \textit{timeout}.
+    \item \textbf{Identidade via cabeçalho AMQP:} métodos autenticados leem \texttt{user\_id} e \texttt{user\_email} dos cabeçalhos injetados pelo \texttt{gateway} após validação do JWT.
+    \item \textbf{Prevenção de \textit{deadlock} e \textit{race conditions}:} em \texttt{movimentar-saldo}, as contas são criadas de forma idempotente e bloqueadas em ordem determinística (\texttt{sorted([sender, recipient])}) com \texttt{SELECT ... FOR UPDATE} na mesma transação.
+    \item \textbf{Máquina de estados de transações:} operações de depósito e transferência iniciam como \texttt{pending} antes da confirmação do saldo, evoluindo para \texttt{completed} ou \texttt{failed} conforme o resultado.
+\end{itemize}
+
+\section{Contribuição dos Integrantes}
+
+Com base no histórico de commits do repositório Git, as contribuições de cada membro da equipe foram:
+
+\begin{itemize}
+    \item \textbf{Romario Melo:} estrutura inicial do projeto, implementação do \texttt{gateway} (FastAPI, JWT e RPC dinâmico sobre RabbitMQ), \texttt{auth\_service} e \texttt{auth\_db}, \texttt{frontend} em React + TypeScript, ajustes de regras de negócio no painel, refatorações de escopo e documentação visual da arquitetura.
+    \item \textbf{José Mateus:} implementação do \texttt{account\_service} e \texttt{account\_db} (schema com \texttt{CHECK (balance >= 0)}, \textit{upsert} idempotente, bloqueio pessimista ordenado e filas de saldo/eventos), documentação em \texttt{ACCOUNT.md} e ajuste de conectividade entre \texttt{transfer\_db}/\texttt{transfer\_service} e a rede de backend.
+    \item \textbf{Erivelton:} implementação do \texttt{deposit\_service} e \texttt{deposit\_db} (estados \texttt{pending}, \texttt{completed} e \texttt{failed}, RPC interno para crédito, publicação de \texttt{deposit.completed} e chave \texttt{dep\_id}), integração de depósito no \texttt{DashboardPage.tsx} e documentação em \texttt{DEPOSIT.md}.
+    \item \textbf{Francisco Diego:} implementação do \texttt{transfer\_service} e \texttt{transfer\_db} (schema \texttt{transfers}, cliente RPC para \texttt{movimentar-saldo}, bloqueio de autotransferência, atualização de estados e listagem de extrato) e integração no \texttt{DashboardPage.tsx}.
+\end{itemize}
+
+\end{document}
