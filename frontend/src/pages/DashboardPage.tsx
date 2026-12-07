@@ -66,10 +66,14 @@ export function DashboardPage() {
     setErrorMsg(null)
 
     try {
-      const saldoResult = await rpcCall<BalanceResult>('consultar-saldo', {
-        email: user.email,
-      })
+      const [saldoResult, transferResult] = await Promise.all([
+        rpcCall<BalanceResult>('consultar-saldo', {
+          email: user.email,
+        }),
+        rpcCall<TransferItem[]>('listar-transferencias'),
+      ])
       setBalance(Number(saldoResult?.balance ?? 0))
+      setTransfers(transferResult ?? [])
     } catch (err) {
       setErrorMsg(
         getErrorMessage(err, 'Não foi possível consultar o saldo.'),
@@ -135,9 +139,8 @@ export function DashboardPage() {
     setToast(null)
 
     try {
-      await rpcCall('movimentar-saldo', {
-        sender: user.email,
-        recipient: to,
+      await rpcCall('transferir', {
+        to,
         amount,
       })
       setRecipientEmail('')
