@@ -10,5 +10,12 @@ class Settings(BaseSettings):
     )
     QUEUE_PREFIX: str = "cmd."
 
+    # Chamadas RPC internas (ex.: cmd.creditar-conta)
+    RPC_TIMEOUT: float = 3.0
+
+    # Fila de eventos publicados (ex.: deposit.completed): evita acúmulo sem consumidor
+    EVENT_QUEUE_TTL_MS: int = 3_600_000
+    EVENT_QUEUE_MAX_LENGTH: int = 10_000
+
 
 settings = Settings()
