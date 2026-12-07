@@ -1,0 +1,67 @@
+@startuml
+skinparam backgroundColor #1a1a1a
+skinparam defaultTextAlignment left
+skinparam rectangle {
+  BackgroundColor<<front>> #4a4a4a
+  BackgroundColor<<gateway>> #4a4a4a
+  BackgroundColor<<broker>> #8a5a00
+  BackgroundColor<<auth>> #4a3a8a
+  BackgroundColor<<deposit>> #0d6b4f
+  BackgroundColor<<account>> #8a3a10
+  BackgroundColor<<transfer>> #8a1a4a
+  BackgroundColor<<db>> #2a2a2a
+  FontColor White
+  BorderColor #888888
+}
+skinparam arrow {
+  Color #aaaaaa
+  FontColor #cccccc
+}
+
+rectangle "Front \n--\ncadastro, login, me\nautenticação, depositar\ntransferência\nextrato, saldo" as Front <<front>>
+
+rectangle "Gateway\n--\nregistrar, login \nme, consultar-saldo \ndepositar, transferir \nlistar-transferências" as Gateway <<gateway>>
+
+rectangle "RabbitMQ\ncmd.* (RPC) / eventos" as MQ <<broker>>
+
+rectangle "auth-service\n--\n+ cmd.register(name,email,pass)\n+ cmd.login(email,pass): JWT{email}\n+ cmd.me(user-id): User\n>> user.registered" as Auth <<auth>>
+rectangle "users\n(id,name,email,hash)" as AuthDB <<db>>
+
+rectangle "deposit-service\n--\n+ cmd.depositar(email,amount)\n~ creditar-conta(email,amt,dep_id)" as Deposit <<deposit>>
+rectangle "deposits\n(id,email,amount,created_at)" as DepositDB <<db>>
+
+rectangle "account-service\n--\n+ cmd.consultar-saldo(email)\n~ creditar-conta (upsert)\n~ movimentar-saldo (valida)\n<< user.registered" as Account <<account>>
+rectangle "accounts\n(email,balance,updated_at)" as AccountDB <<db>>
+
+rectangle "transfer-service\n--\n+ cmd.transferir(to,amount)\n+ cmd.listar-transferencias\n~ movimentar-saldo(trf_id)" as Transfer <<transfer>>
+rectangle "transfers\n(id,sender,recipient,amount,status)" as TransferDB <<db>>
+
+Front <-right-> Gateway : POST / RPC
+
+Gateway -down-> MQ : cmd.register
+Gateway -down-> MQ : cmd.login
+Gateway -down-> MQ : cmd.me
+Gateway -down-> MQ : cmd.depositar
+Gateway -down-> MQ : cmd.transferir
+Gateway -down-> MQ : cmd.consultar-saldo
+Gateway -down-> MQ : cmd.listar-transferencias
+
+MQ -down-> Auth : cmd.register
+MQ -down-> Auth : cmd.login
+MQ -down-> Auth : cmd.me
+MQ -down-> Deposit : cmd.depositar
+
+Auth .down.> Account : user.registered
+Deposit .down.> Account : creditar-conta
+Deposit .down.> Transfer : movimentar-saldo
+
+Auth -right-> AuthDB
+Deposit -right-> DepositDB
+Account -right-> AccountDB
+Transfer -right-> TransferDB
+
+note bottom
++ RPC público   ~ túnel interno (síncrono, idempotente)
+>> evento publicado   << evento consumido
+end note
+@enduml
